@@ -1,0 +1,71 @@
+# FitTrack - Docker Compose
+# Zagon celotnega sistema:   docker compose up --build
+# Ustavitev:                 docker compose down
+# Ustavitev + brisanje baze: docker compose down -v
+#
+# Pred prvim zagonom: kopiraj .env.example v .env in po potrebi spremeni gesla.
+
+services:
+
+  # ---------------------------------------------------------------
+  # 1) Podatkovna baza (MySQL 8)
+  # ---------------------------------------------------------------
+  db:
+    image: mysql:8.0
+    container_name: fittrack-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"            # da se lahko povežeš tudi iz MySQL Workbench
+    volumes:
+      - db_data:/var/lib/mysql # podatki ostanejo tudi po ponovnem zagonu
+    healthcheck:
+      # backend se zažene šele, ko baza res sprejema povezave
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---------------------------------------------------------------
+  # 2) Backend (Python + FastAPI)
+  # ---------------------------------------------------------------
+  backend:
+    build: ./backend           # uporabi backend/Dockerfile
+    container_name: fittrack-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8000:8000"            # API: http://localhost:8000, Swagger: http://localhost:8000/docs
+    volumes:
+      - ./backend:/app         # spremembe v kodi se takoj poznajo (brez ponovnega builda)
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------
+  # 3) Frontend (React + TypeScript + Vite)
+  # ---------------------------------------------------------------
+  frontend:
+    build: ./frontend          # uporabi frontend/Dockerfile
+    container_name: fittrack-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:8000   # naslov API-ja, kot ga vidi brskalnik
+    ports:
+      - "5173:5173"            # aplikacija: http://localhost:5173
+    volumes:
+      - ./frontend:/app        # spremembe v kodi se takoj poznajo
+      - /app/node_modules      # node_modules ostanejo iz kontejnerja, ne iz tvojega računalnika
+    command: npm run dev -- --host 0.0.0.0
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
