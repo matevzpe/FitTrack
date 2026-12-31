@@ -27,3 +27,7 @@ jobs:
 
       - name: Backend lint
         run: ruff check backend
+
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest
