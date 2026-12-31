@@ -1,6 +1,7 @@
 """Tek in tedenska lestvica potrjenih prijateljev."""
 
-from datetime import date as Day, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from datetime import date as Day
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, computed_field
@@ -22,6 +23,7 @@ except ModuleNotFoundError as exc:
 
 
 router = APIRouter(prefix="/runs", tags=["Tek"])
+db_session = Depends(get_db)
 
 
 class Run(Base):
@@ -65,7 +67,7 @@ class RunView(RunInput):
 def create_run(
     data: RunInput,
     uid: int = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     """Shrani tek za prijavljenega uporabnika."""
     run = Run(user_id=uid, **data.model_dump())
@@ -76,7 +78,7 @@ def create_run(
 
 
 @router.get("", response_model=list[RunView])
-def history(uid: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+def history(uid: int = Depends(get_current_user_id), db: Session = db_session):
     """Vrne lastne teke od najnovejšega naprej."""
     return db.scalars(
         select(Run).where(Run.user_id == uid).order_by(Run.date.desc(), Run.id.desc())
@@ -88,7 +90,7 @@ def share(
     run_id: int,
     data: Visibility,
     uid: int = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     """Lastniku omogoči deljenje in preklic deljenja."""
     run = db.scalar(select(Run).filter_by(id=run_id, user_id=uid))
@@ -102,7 +104,7 @@ def share(
 
 def week(day: Day | None):
     """Vrne ponedeljek in izključujočo zgornjo mejo tedna."""
-    day = day or datetime.now(timezone.utc).date()
+    day = day or datetime.now(UTC).date()
     start = day - timedelta(days=day.weekday())
     return start, start + timedelta(days=7)
 
@@ -111,7 +113,7 @@ def week(day: Day | None):
 def weekly(
     day: Day | None = None,
     uid: int = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     """Sešteje tudi zasebne teke lastnika."""
     start, end = week(day)
@@ -127,7 +129,7 @@ def weekly(
 def leaderboard(
     day: Day | None = None,
     uid: int = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     """Primerja le deljene kilometre v obeh smereh potrjenega prijateljstva."""
     if not inspect(db.connection()).has_table("friendships"):
