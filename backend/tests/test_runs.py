@@ -12,9 +12,9 @@ from sqlalchemy.pool import StaticPool
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("JWT_SECRET", "test-only" * 5)
 
-from app.routers import runs  # noqa: E402
+from app.routers import runs
 
-data = dict(date="2026-12-31", distance_km=5, duration_s=1500)
+data = {"date": "2026-12-31", "distance_km": 5, "duration_s": 1500}
 
 
 @pytest.fixture()
