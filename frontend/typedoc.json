@@ -1,0 +1,9 @@
+{
+  "name": "FitTrack",
+  "entryPoints": ["./src"],
+  "entryPointStrategy": "expand",
+  "exclude": ["**/*.test.*", "**/*.spec.*", "**/*.d.ts"],
+  "out": "./docs/_build",
+  "tsconfig": "./tsconfig.docs.json",
+  "disableSources": true
+}
